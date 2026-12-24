@@ -2383,6 +2383,28 @@ fm_composer_dialog_sink_release() {
   fi
 }
 
+# omb TUI 0.1.7: a bare `› ` composer row above a blank row and the fixed
+# bottom status row (`<cwd>  <model> <effort>  <pct>%`, which gains a spinner
+# and elapsed time at its right end while a turn runs). The idle placeholder
+# is the dim text `type /help for keys`; any other text after the prompt is a
+# draft. Identity is required (a `›` row alone is generic), and a screen with
+# no `›` row above a status row reads unknown.
+_fm_composer_omb_state() {  # <screen> <styled>
+  local screen=$1 styled=$2 stripped
+  [ "$styled" = 1 ] || { printf 'unknown'; return; }
+  stripped=$(printf '%s\n' "$screen" | fm_composer_strip_ghost | fm_composer_strip_ansi)
+  printf '%s\n' "$stripped" | awk '
+    { rows[NR]=$0 }
+    END {
+      last=NR; while (last>0 && rows[last] ~ /^[[:space:]]*$/) last--
+      if (last<3 || rows[last] !~ /%([[:space:]]+[^[:space:]]+ [0-9]+s)?[[:space:]]*$/) { print "unknown"; exit }
+      c=0; for (i=last-1;i>=1;i--) if (rows[i] ~ /^[[:space:]]*›/) { c=i; break }
+      if (c==0) { print "unknown"; exit }
+      text=rows[c]; sub(/^[[:space:]]*›[[:space:]]*/, "", text); sub(/[[:space:]]+$/, "", text)
+      if (text == "" || text == "type /help for keys") print "empty"; else print "pending"
+    }'
+}
+
 # Hermes TUI 0.21.7: profile-prefixed ❯ prompt immediately below the status
 # rule; placeholder text is dim, while typed drafts are bright. Identity is
 # required, and dialogs, wrapped drafts, non-ready status and unstyled reads
@@ -2455,6 +2477,10 @@ EOF
   fi
   if [ "$has_identity" = 1 ] && [ "${identity%%$'\t'*}" = hermes ]; then
     _fm_composer_hermes_state "$screen" "$styled"
+    return
+  fi
+  if [ "$has_identity" = 1 ] && [ "${identity%%$'\t'*}" = omb ]; then
+    _fm_composer_omb_state "$screen" "$styled"
     return
   fi
   _fm_composer_scan_screen "$plain" "$cy" '' "$cortex_proven"

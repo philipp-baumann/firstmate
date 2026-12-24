@@ -528,6 +528,13 @@ send_interrupt_keys() {
   if [ "$HARNESS" = hermes ] && [ "$(fm_backend_composer_state "$BACKEND" "$T")" != empty ]; then
     die 'Hermes double-Escape clears an unsent draft; interrupt requires a proven empty composer'
   fi
+  # omb's Escape keeps an unsent draft on some screens (the command and model
+  # menus) and stops the turn on others; whether a draft survives a turn-stop
+  # Escape was not verified, so like Hermes the interrupt requires a proven
+  # empty composer.
+  if [ "$HARNESS" = omb ] && [ "$(fm_backend_composer_state "$BACKEND" "$T")" != empty ]; then
+    die 'omb Escape on an unsent draft is unverified; interrupt requires a proven empty composer'
+  fi
   key=$(fm_control_interrupt_key "$HARNESS")
   repeat=$(fm_control_interrupt_repeat "$HARNESS")
   clear=$(fm_control_interrupt_clear_key "$HARNESS")

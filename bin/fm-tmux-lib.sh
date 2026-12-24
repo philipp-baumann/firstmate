@@ -129,6 +129,9 @@ fm_tmux_composer_identity() {  # <target>
           pi|pi-signed|pi-launcher|Pi) owner=pi ;;
           polytoken) owner=polytoken ;;
           command-code) owner=commandcode ;;
+          # omb (Oh My Blood): one self-contained binary, comm `omb`
+          # (verified, omb 0.1.7 in tmux).
+          omb) owner=omb ;;
         esac
         if [ -z "$owner" ]; then
           args=$(LC_ALL=C ps -p "$pid" -o args= 2>/dev/null) || args=
@@ -145,6 +148,7 @@ EOF
     case "${comm##*/}" in
       pi|pi-signed|pi-launcher) owner=pi ;;
       polytoken) owner=polytoken ;;
+      omb) owner=omb ;;
     esac
   fi
   [ -n "$owner" ] || return 1
@@ -156,7 +160,9 @@ EOF
   case "$status" in
     busy) printf '%s\tworking' "$owner" ;;
     idle) printf '%s\tidle' "$owner" ;;
-    *) return 1 ;;
+    # omb's status row is only a best-effort busy signal (the spinner suffix),
+    # so an unknown read still proves the omb identity the composer read needs.
+    *) if [ "$owner" = omb ]; then printf '%s\tunknown' "$owner"; return 0; fi; return 1 ;;
   esac
 }
 
@@ -178,6 +184,14 @@ fm_tmux_composer_state() {  # <target> -> empty|pending|pending-unproven|unknown
   # a Hermes pane is then read only by its identity-scoped classifier.
   if [[ $pane == *❯* ]] \
      && identity=$(fm_tmux_composer_identity "$target") && [ "${identity%%$'\t'*}" = hermes ]; then
+    fm_composer_classify_screen "$(fm_tmux_composer_caps)" "$pane" '' "$identity"
+    return 0
+  fi
+  # omb's composer is a `›` row above its fixed status row; a pane showing one
+  # is checked for omb foreground identity before the generic read, the same
+  # way Hermes's `❯` row is.
+  if [[ $pane == *›* ]] \
+     && identity=$(fm_tmux_composer_identity "$target") && [ "${identity%%$'\t'*}" = omb ]; then
     fm_composer_classify_screen "$(fm_tmux_composer_caps)" "$pane" '' "$identity"
     return 0
   fi

@@ -11,6 +11,10 @@ set -u
 . "$ROOT/bin/fm-agent-process-lib.sh"
 # shellcheck source=bin/fm-omb-process-lib.sh
 . "$ROOT/bin/fm-omb-process-lib.sh"
+# shellcheck source=bin/fm-control-lib.sh
+. "$ROOT/bin/fm-control-lib.sh"
+# shellcheck source=bin/fm-composer-lib.sh
+. "$ROOT/bin/fm-composer-lib.sh"
 TMP_ROOT=$(fm_test_tmproot fm-omb-harness)
 HARNESS="$ROOT/bin/fm-harness.sh"
 unset CLAUDECODE PI_CODING_AGENT GROK_AGENT CURSOR_AGENT CURSOR_INVOKED_AS GEMINI_CLI FM_OMP_HARNESS ATLASSIAN_AGENT_TYPE ROVODEV_CLI HERDR_ENV FM_HERMES_HARNESS
@@ -46,5 +50,29 @@ printf '  ok  100%% done\n' | fm_busy_omb_tail_busy && fail "conversation output
 # status row is idle.
 printf '%s\n\n%s\n' "$busy_row" "$idle_row" | fm_busy_omb_tail_busy && fail "a stale busy row outranked the live status row"
 pass "omb status-row busy tail matches the live shapes only"
+
+# --- control verbs ------------------------------------------------------------
+[ "$(fm_control_interrupt_key omb)" = Escape ] || fail "omb interrupt key is not Escape"
+[ "$(fm_control_interrupt_repeat omb)" = 1 ] || fail "omb interrupt is not a single press"
+[ "$(fm_control_interrupt_clear_key omb)" = "" ] || fail "omb interrupt needs no clear key (live: the composer stays empty)"
+[ "$(fm_control_interrupt_transport omb)" = key ] || fail "omb interrupt is not a key transport"
+[ "$(fm_control_interrupt_ack_source omb)" = none ] || fail "omb has no cancellation ack"
+[ "$(fm_control_exit_command omb)" = /quit ] || fail "omb exit command is not /quit"
+fm_control_harness_supported omb || fail "omb is not a supported control harness"
+fm_control_harness_supports_kind omb ship || fail "omb should run ship"
+fm_control_harness_supports_kind omb scout || fail "omb should run scout"
+fm_control_harness_supports_kind omb secondmate && fail "omb must be refused as a secondmate"
+pass "omb control verbs: Escape interrupt, /quit exit, crewmate/scout only"
+
+# --- composer -----------------------------------------------------------------
+caps=$'styled=1\nidentity=1\nrows=8\n'
+status_row='  /tmp/probe  DeepSeek V4.1 Flash 1214 (Melious) xhigh  0%'
+idle_screen=$(printf '  ok\n\n\xe2\x80\xba type /help for keys\n\n%s\n' "$status_row")
+draft_screen=$(printf '  ok\n\n\xe2\x80\xba hello world\n\n%s\n' "$status_row")
+[ "$(fm_composer_classify_screen "$caps" "$idle_screen" "" omb)" = empty ] || fail "omb idle placeholder did not read empty"
+[ "$(fm_composer_classify_screen "$caps" "$draft_screen" "" omb)" = pending ] || fail "omb draft did not read pending"
+[ "$(fm_composer_classify_screen "$caps" "$(printf '  ok\n\n\xe2\x80\xba hi\n')" "" omb)" = unknown ] \
+  || fail "omb without its status row read proven"
+pass "omb composer: placeholder empty, draft pending, no status row unknown"
 
 echo "PASS: fm-omb-harness"
