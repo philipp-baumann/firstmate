@@ -42,8 +42,12 @@ pass "omb native identity beats a leaked Claude marker; anchored liveness"
 # and gains a spinner and elapsed time at the right end while a turn runs.
 busy_row='  /tmp/probe  DeepSeek V4.1 Flash 1214 (Melious) xhigh  0%                                            ⣀ 3s'
 idle_row='  /tmp/probe  DeepSeek V4.1 Flash 1214 (Melious) xhigh  0%'
+idle_fresh='  /tmp/probe  DeepSeek V4.1 Flash 1214 (Melious) xhigh'
+busy_fresh='  /tmp/probe  DeepSeek V4.1 Flash 1214 (Melious) xhigh                      ⠁ 3s'
 printf '%s\n' "$busy_row" | fm_busy_omb_tail_busy || fail "busy status row did not match"
+printf '%s\n' "$busy_fresh" | fm_busy_omb_tail_busy || fail "busy row before any usage report did not match"
 printf '%s\n' "$idle_row" | fm_busy_omb_tail_busy && fail "idle status row matched as busy"
+printf '%s\n' "$idle_fresh" | fm_busy_omb_tail_busy && fail "fresh idle status row matched as busy"
 # Ordinary conversation output that merely ends in a percentage must not match.
 printf '  ok  100%% done\n' | fm_busy_omb_tail_busy && fail "conversation output matched as busy"
 # Only the last non-blank row is read: an earlier busy row followed by the idle

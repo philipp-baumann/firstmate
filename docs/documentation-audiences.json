@@ -254,6 +254,10 @@
       "audience": "agent-runtime"
     },
     {
+      "path": ".agents/skills/harness-adapters/references/harness/omb.md",
+      "audience": "agent-runtime"
+    },
+    {
       "path": ".agents/skills/harness-adapters/references/harness/opencode.md",
       "audience": "agent-runtime"
     },
@@ -607,6 +611,10 @@
     },
     {
       "path": "docs/verification/abacusai.md",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "docs/verification/omb.md",
       "audience": "maintainer-verification"
     },
     {

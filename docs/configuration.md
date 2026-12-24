@@ -1859,6 +1859,10 @@ Hermes Agent is verified for crewmate and scout TUI launches on tmux only; prima
 Its native profile selects the model and reasoning, and the profile's own gateway may run only if it is idle at dispatch.
 The [Hermes adapter reference](../.agents/skills/harness-adapters/references/harness/hermes.md) owns operating limits, [`fm-spawn.sh`](../bin/fm-spawn.sh)'s header owns the per-spawn profile flag, and [Hermes verification](verification/hermes.md) owns live evidence.
 
+omb (Oh My Blood) is verified for crewmate and scout TUI launches on tmux only; primary and secondmate use and other backends are refused.
+It has no launch flags, so its model and effort come from `~/.omb/settings.json`: a non-default `--model` is refused and `--effort` is recorded but not passed.
+The [omb adapter reference](../.agents/skills/harness-adapters/references/harness/omb.md) owns operating limits and [omb verification](verification/omb.md) owns live evidence.
+
 Polytoken is verified for crewmate and scout launches only; [its adapter reference](../.agents/skills/harness-adapters/references/harness/polytoken.md) owns the operating contract and [verification record](verification/polytoken.md) owns the live evidence.
 It has no primary or secondmate supervision protocol.
 The launch generates a private per-task config directory that mirrors the operator's provider/model configuration and enforces unattended permissions without modifying global configuration.

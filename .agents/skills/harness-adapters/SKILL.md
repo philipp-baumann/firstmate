@@ -33,7 +33,7 @@ For recovery and control, use the exact `harness=` in `state/<id>.meta`; never i
 Deliver lifecycle actions only through `../../../bin/fm-control.sh <task-id> interrupt|exit|relaunch`.
 Never type an interrupt key or exit command through `fm-send`, where routing-marked lifecycle text becomes chat.
 Trust handling is complete only when inspection proves the target started processing its instructions; delivery success alone is not proof.
-Muse, Gemini, Rovo, Devin, Command Code, Polytoken, Cortex, Kiro, Hermes, and the Abacus AI CLI are verified only for crewmate and scout work, never a secondmate or primary.
+Muse, Gemini, Rovo, Devin, Command Code, Polytoken, Cortex, Kiro, Hermes, the Abacus AI CLI, and omb (Oh My Blood) are verified only for crewmate and scout work, never a secondmate or primary.
 
 ## Detection
 
@@ -93,6 +93,7 @@ A new tool remains undispatchable until the `verify` plan, its harness entry, ev
     "muse": "references/harness/muse.md",
     "rovo": "references/harness/rovo.md",
     "omp": "references/harness/omp.md",
+    "omb": "references/harness/omb.md",
     "agy": "references/harness/agy.md",
     "devin": "references/harness/devin.md",
     "commandcode": "references/harness/commandcode.md",

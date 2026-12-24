@@ -362,3 +362,5 @@ tests/fm-watcher-lock.test.sh	134276
 tests/fm-worker-account-live-e2e.test.sh	2542
 tests/fm-worker-account.test.sh	95400
 tests/fm-x-mode.test.sh	43679
+tests/fm-omb-harness.test.sh	1000
+tests/fm-omb-signals-live-e2e.test.sh	345

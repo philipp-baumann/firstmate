@@ -2384,20 +2384,25 @@ fm_composer_dialog_sink_release() {
 }
 
 # omb TUI 0.1.7: a bare `› ` composer row above a blank row and the fixed
-# bottom status row (`<cwd>  <model> <effort>  <pct>%`, which gains a spinner
-# and elapsed time at its right end while a turn runs). The idle placeholder
-# is the dim text `type /help for keys`; any other text after the prompt is a
-# draft. Identity is required (a `›` row alone is generic), and a screen with
-# no `›` row above a status row reads unknown.
+# bottom status row (`<cwd>  <model> <effort>`, with a context percentage and,
+# while a turn runs, a spinner and elapsed time at its right end; neither is
+# required here). The idle placeholder is the dim text `type /help for keys`;
+# any other text after the prompt is a draft. Identity is required (a `›` row
+# alone is generic), and a screen with no `›` row above the last drawn row
+# reads unknown.
 _fm_composer_omb_state() {  # <screen> <styled>
   local screen=$1 styled=$2 stripped
   [ "$styled" = 1 ] || { printf 'unknown'; return; }
-  stripped=$(printf '%s\n' "$screen" | fm_composer_strip_ghost | fm_composer_strip_ansi)
+  # Strip ANSI only: fm_composer_strip_ghost strips the dim placeholder AND
+  # omb's bright `› ` prompt glyph with it (verified on a live capture), which
+  # would leave no prompt row to read. The placeholder is matched by its exact
+  # text instead.
+  stripped=$(printf '%s\n' "$screen" | fm_composer_strip_ansi)
   printf '%s\n' "$stripped" | awk '
     { rows[NR]=$0 }
     END {
       last=NR; while (last>0 && rows[last] ~ /^[[:space:]]*$/) last--
-      if (last<3 || rows[last] !~ /%([[:space:]]+[^[:space:]]+ [0-9]+s)?[[:space:]]*$/) { print "unknown"; exit }
+      if (last<3) { print "unknown"; exit }
       c=0; for (i=last-1;i>=1;i--) if (rows[i] ~ /^[[:space:]]*›/) { c=i; break }
       if (c==0) { print "unknown"; exit }
       text=rows[c]; sub(/^[[:space:]]*›[[:space:]]*/, "", text); sub(/[[:space:]]+$/, "", text)

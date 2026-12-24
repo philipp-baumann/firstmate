@@ -1024,15 +1024,16 @@ fm_busy_agy_tail_busy() {
 # fm_busy_omb_tail_busy: the omb-only rendered-tail fallback. Consumes the
 # tail on stdin; 0 when omb's verified busy signature matches. omb 0.1.7 (live,
 # tmux, 2026-12-24) draws a fixed status row at the very bottom of the pane,
-# `  <cwd>  <model name> <effort>  <pct>%`, and while a turn runs it grows a
-# spinner and elapsed time at its right end (e.g. `⣀ 3s`); when the turn
-# settles that suffix is gone and the row ends in the percentage. Anchored to
-# the last non-blank line and to a `%`-suffixed cell followed by the spinner
-# and `<N>s`, so ordinary conversation output cannot misclassify and a
-# scrolled tail never reads busy.
+# `  <cwd>  <model name> <effort>` (plus a context percentage once a turn has
+# reported usage), and while a turn runs it grows a spinner and elapsed time
+# at its right end (e.g. `⣀ 3s`); when the turn settles that suffix is gone.
+# Anchored to the last non-blank line — the status row itself, so ordinary
+# conversation output above it cannot misclassify — and to the spinner cell
+# followed by `<N>s` at that row's end, so an idle row (with or without the
+# percentage) never reads busy.
 fm_busy_omb_tail_busy() {
   grep -v '^[[:space:]]*$' | tail -1 \
-    | grep -qE '%[[:space:]]+[^[:space:]]+ [0-9]+s$'
+    | grep -qE '[^[:space:]]+ [0-9]+s$'
 }
 
 # --- launch-prompt signatures (fm_busy_launch_prompt_parked) ----------------
