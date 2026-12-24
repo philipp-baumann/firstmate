@@ -983,6 +983,9 @@ fm_backend_rex_composer_identity() {  # <target>
         pi|pi-signed|pi-launcher|Pi) owner=pi ;;
         polytoken) owner=polytoken ;;
         command-code) owner=commandcode ;;
+        # omb (Oh My Blood): one self-contained binary, comm `omb` (verified,
+        # omb 0.1.7); its composer read and busy tail are omb-scoped.
+        omb) owner=omb ;;
       esac
       [ -z "$owner" ] || break
     done
@@ -998,7 +1001,9 @@ EOF
   case "$rendered" in
     busy) printf '%s\tworking' "$owner" ;;
     idle) printf '%s\tidle' "$owner" ;;
-    *) return 1 ;;
+    # omb's status row is only a best-effort busy signal (the spinner suffix),
+    # so an unknown read still proves the omb identity the composer read needs.
+    *) if [ "$owner" = omb ]; then printf '%s\tunknown' "$owner"; return 0; fi; return 1 ;;
   esac
 }
 
@@ -1015,6 +1020,14 @@ fm_backend_rex_composer_caps() {  # <rows> [cursor]
 fm_backend_rex_composer_classify() {  # <target> <screen> <cursor-row>
   local target=$1 screen=$2 cy=$3 caps verdict identity
   caps=$(fm_backend_rex_composer_caps "$(printf '%s\n' "$screen" | wc -l | tr -d '[:space:]')" "${cy:+1}")
+  # omb's composer is a `›` row above its fixed status row: a screen showing
+  # one is checked for omb foreground identity first and read only through the
+  # identity-scoped omb classifier, the same early read the tmux path makes.
+  if [[ $screen == *›* ]] && identity=$(fm_backend_rex_composer_identity "$target" 2>/dev/null) \
+     && [ "${identity%%$'\t'*}" = omb ]; then
+    fm_composer_classify_screen "$caps" "$screen" '' "$identity"
+    return 0
+  fi
   verdict=$(fm_composer_classify_screen "$caps" "$screen" "$cy")
   if [ "$verdict" = need-identity ]; then
     if ! identity=$(fm_backend_rex_composer_identity "$target" 2>/dev/null) || [ -z "$identity" ]; then

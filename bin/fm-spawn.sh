@@ -3464,8 +3464,8 @@ if [ "$HARNESS" = hermes ] && [ "$BACKEND" != tmux ]; then
   echo "error: hermes is verified on the tmux backend only; backend=$BACKEND is unsupported" >&2
   exit 1
 fi
-if [ "$HARNESS" = omb ] && [ "$BACKEND" != tmux ]; then
-  echo "error: omb is verified on the tmux backend only; backend=$BACKEND is unsupported" >&2
+if [ "$HARNESS" = omb ] && [ "$BACKEND" != tmux ] && [ "$BACKEND" != rex ]; then
+  echo "error: omb is verified on the tmux and rex backends only; backend=$BACKEND is unsupported" >&2
   exit 1
 fi
 if [ "$HERMES_PROFILE_SET" -eq 1 ] && [ "$HARNESS" != hermes ]; then
