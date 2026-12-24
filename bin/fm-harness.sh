@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Detect the agent harness this process tree runs on.
-# Usage: fm-harness.sh                  print own harness: claude|codex|opencode|pi|pi-signed|grok|kimi|cursor|gemini|muse|rovo|omp|agy|devin|commandcode|polytoken|cortex|kiro|hermes|abacusai|unknown
+# Usage: fm-harness.sh                  print own harness: claude|codex|opencode|pi|pi-signed|grok|kimi|cursor|gemini|muse|rovo|omp|omb|agy|devin|commandcode|polytoken|cortex|kiro|hermes|abacusai|unknown
 #        fm-harness.sh crew             print the effective CREWMATE harness
 #                                        (config/crew-harness; "default" resolves to own)
 #        fm-harness.sh secondmate [id]  print the harness the PRIMARY uses to launch
@@ -83,6 +83,8 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 . "${SCRIPT_DIR:-/}/fm-hermes-process-lib.sh"
 # shellcheck source=bin/fm-omp-process-lib.sh
 . "${SCRIPT_DIR:-/}/fm-omp-process-lib.sh"
+# shellcheck source=bin/fm-omb-process-lib.sh
+. "${SCRIPT_DIR:-/}/fm-omb-process-lib.sh"
 # shellcheck source=bin/fm-agy-process-lib.sh
 . "${SCRIPT_DIR:-/}/fm-agy-process-lib.sh"
 
@@ -303,6 +305,17 @@ harness_process_verdict() {  # <pid>
     # from reading it as claude; bin/fm-abacusai-exec.sh also clears the Claude
     # markers at the launch boundary. Crewmate/scout only.
     abacusai) echo "comm abacusai"; return ;;
+    # omb (Oh My Blood) is one self-contained Blood-compiled binary whose
+    # process name is exactly `omb` (verified, omb 0.1.7: ps -o comm= and tmux
+    # #{pane_current_command} both report omb, and its bash tool subprocess is
+    # its direct child, so a walk from a real tool subprocess reaches it at hop
+    # one). It publishes no harness-identity marker of its own, so like kimi,
+    # muse, agy, devin, kiro and cortex it is detected by ancestry alone,
+    # anchored never *omb*, so an unrelated command containing that fragment
+    # cannot be misread as this harness. omb is a crewmate/scout adapter only
+    # and is never a primary or secondmate, so this arm only lets an omb
+    # worker identify its own harness.
+    omb) echo "comm omb"; return ;;
     hermes) echo "comm hermes"; return ;;
     # Command Code runs as a node bundle that sets its own process title, so
     # the kernel process name is exactly `command-code` (verified, Command Code

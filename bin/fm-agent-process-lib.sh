@@ -61,7 +61,7 @@ fm_agent_process_classify_name() {  # <path> [argv0] -> agent|shell|other
     # cortex (Cortex Code) is anchored too (verified, cortex 1.1.104: a
     # Bun-compiled single binary, comm=cortex), and so is abacusai (verified,
     # abacusai 2.10.23: a native binary whose basename is abacusai).
-    agy|antigravity|devin|command-code|polytoken|cortex|hermes|abacusai) printf 'agent' ;;
+    agy|antigravity|devin|command-code|polytoken|cortex|hermes|abacusai|omb) printf 'agent' ;;
     # kiro (Kiro CLI) is anchored for the same reason as muse, omp, and agy: its
     # live foreground process name is the bare word `kiro-cli` (verified,
     # kiro-cli 2.21.4: a toolbox/aim-sandbox wrapper whose comm and tmux

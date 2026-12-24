@@ -1021,6 +1021,20 @@ fm_busy_agy_tail_busy() {
     | grep -qiE 'esc[[:space:]]+to[[:space:]]+cancel'
 }
 
+# fm_busy_omb_tail_busy: the omb-only rendered-tail fallback. Consumes the
+# tail on stdin; 0 when omb's verified busy signature matches. omb 0.1.7 (live,
+# tmux, 2026-12-24) draws a fixed status row at the very bottom of the pane,
+# `  <cwd>  <model name> <effort>  <pct>%`, and while a turn runs it grows a
+# spinner and elapsed time at its right end (e.g. `⣀ 3s`); when the turn
+# settles that suffix is gone and the row ends in the percentage. Anchored to
+# the last non-blank line and to a `%`-suffixed cell followed by the spinner
+# and `<N>s`, so ordinary conversation output cannot misclassify and a
+# scrolled tail never reads busy.
+fm_busy_omb_tail_busy() {
+  grep -v '^[[:space:]]*$' | tail -1 \
+    | grep -qE '%[[:space:]]+[^[:space:]]+ [0-9]+s$'
+}
+
 # --- launch-prompt signatures (fm_busy_launch_prompt_parked) ----------------
 #
 # Each function consumes a captured pane tail on stdin (the caller's whole
@@ -1313,6 +1327,27 @@ fm_busy_classify() {  # <backend> <target> <harness> <id> <state-dir> [tail40] [
         printf 'busy agy-regex'
       else
         printf 'unknown agy-regex'
+      fi
+      return 0
+      ;;
+    omb)
+      if [ -z "$tail40" ]; then
+        if command -v fm_backend_capture >/dev/null 2>&1; then
+          tail40=$(fm_backend_capture "$backend" "$target" 40 2>/dev/null) || {
+            printf 'unknown capture-failed'
+            return 0
+          }
+        else
+          printf 'unknown capture-failed'
+          return 0
+        fi
+      fi
+      # Best-effort like rovo and agy: a narrow or resized pane can wrap the
+      # status row, so absence means "can't tell," never definitive idle.
+      if printf '%s' "$tail40" | fm_busy_omb_tail_busy; then
+        printf 'busy omb-regex'
+      else
+        printf 'unknown omb-regex'
       fi
       return 0
       ;;
