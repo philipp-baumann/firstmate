@@ -268,7 +268,7 @@
 #   profile consultation. A --secondmate spawn is exempt and resolves the SECONDMATE
 #   harness (config/secondmate-harness -> config/crew-harness -> own), so the
 #   secondmate-vs-crewmate split is DURABLE across every respawn (recovery,
-#   /updatefirstmate, restart). A bare adapter name (claude|codex|opencode|pi|pi-signed|grok|kimi|cursor|gemini|muse|rovo|omp|agy|devin|commandcode|cortex|kiro|abacusai)
+#   /updatefirstmate, restart). A bare adapter name (claude|codex|opencode|pi|pi-signed|grok|kimi|cursor|gemini|muse|rovo|omp|omb|agy|devin|commandcode|cortex|kiro|abacusai)
 #   overrides it for this spawn (either kind). A non-flag string containing
 #   whitespace is treated as a RAW launch command - the escape hatch for verifying
 #   new adapters. For pi and pi-signed, fm-spawn resolves the selected executable
@@ -3299,6 +3299,16 @@ launch_template() {
   # respect the grant, confirmed live) - merged with agent.efficiencyLevel
   # when a supported effort is requested, since a second --config-override
   # would silently discard the first (confirmed live).
+  # omb (Oh My Blood): a minimal TUI with NO positional prompt and no flags
+  # beyond --version/help (verified, omb 0.1.7), so it launches BARE - clearing
+  # every foreign marker - and takes an absolute brief pointer typed into its
+  # `›` composer once its status row proves it is ready. Model and effort come
+  # only from ~/.omb/settings.json, so a non-default --model is refused and
+  # --effort is recorded but not passed. Crewmate/scout only and tmux only:
+  # its busy signal is the fixed status row's spinner suffix, its composer is
+  # read scoped on the omb identity, and an interrupt needs a proven empty
+  # composer (bin/fm-control-lib.sh).
+  omb) printf '%s' 'env -u CLAUDECODE -u PI_CODING_AGENT -u GROK_AGENT -u FM_PI_HARNESS -u FM_OMP_HARNESS __OMBBIN__' ;;
   rovo) printf '%s' 'env -u CLAUDECODE -u PI_CODING_AGENT -u GROK_AGENT -u FM_PI_HARNESS __ROVOBIN__ run --yolo __MODELFLAG____ROVOCONFIGOVERRIDE__' ;;
   *) return 1 ;;
   esac
@@ -3411,6 +3421,13 @@ if [ "$KIND" = secondmate ] && [ "$HARNESS" = rovo ]; then
   exit 1
 fi
 
+# omb carries the same primary-supervision gap: no hook of any kind, no
+# verified primary integration, so a secondmate is refused.
+if [ "$KIND" = secondmate ] && [ "$HARNESS" = omb ]; then
+  echo "error: omb is a verified crewmate/scout adapter only and cannot run a secondmate; it has no primary supervision protocol. Select a harness verified for secondmates." >&2
+  exit 1
+fi
+
 # Command Code's idle placeholder reads empty only with a Command Code pane
 # identity, which tmux and Herdr supply and zellij, cmux, orca, paseo, and tern do not, so
 # there the composer would never read empty and steering would stall.
@@ -3445,6 +3462,10 @@ fi
 # yet prove its profile-prefixed composer or native process identity.
 if [ "$HARNESS" = hermes ] && [ "$BACKEND" != tmux ]; then
   echo "error: hermes is verified on the tmux backend only; backend=$BACKEND is unsupported" >&2
+  exit 1
+fi
+if [ "$HARNESS" = omb ] && [ "$BACKEND" != tmux ]; then
+  echo "error: omb is verified on the tmux backend only; backend=$BACKEND is unsupported" >&2
   exit 1
 fi
 if [ "$HERMES_PROFILE_SET" -eq 1 ] && [ "$HARNESS" != hermes ]; then
@@ -3509,6 +3530,21 @@ abacusai)
   if [ "$ABACUSAI_VERSION" != "$FM_ABACUSAI_SCREEN_VERSION" ]; then
     echo "warning: abacusai ${ABACUSAI_VERSION:-of unknown version} is not the verified $FM_ABACUSAI_SCREEN_VERSION; an interrupt of this worker leaves its busy state unknown instead of reading the screen" >&2
   fi
+  ;;
+omb)
+  OMB_BIN=$(command -v omb) || {
+    echo "error: omb executable not found on PATH; install Oh My Blood or select a different verified harness" >&2
+    exit 1
+  }
+  case "${MODEL:-}" in
+  '' | default) ;;
+  *)
+    echo "error: omb reads its model from ~/.omb/settings.json and takes no --model flag; omit --model for an omb worker" >&2
+    exit 1
+    ;;
+  esac
+  [ -z "${EFFORT:-}" ] || [ "$EFFORT" = default ] \
+    || echo "notice: omb has no effort setting; effort=$EFFORT is recorded but not passed" >&2
   ;;
 pi | pi-signed)
   PI_BIN=$(resolve_pi_executable "$HARNESS") || {
@@ -4146,6 +4182,11 @@ case "$LAUNCH" in
 *__ROVOBIN__*)
   ROVO_BIN=$(resolve_rovo_binary) || exit 1
   LAUNCH=${LAUNCH//__ROVOBIN__/$(shell_quote "$ROVO_BIN")}
+  ;;
+esac
+case "$LAUNCH" in
+*__OMBBIN__*)
+  LAUNCH=${LAUNCH//__OMBBIN__/$(shell_quote "$OMB_BIN")}
   ;;
 esac
 
@@ -6071,6 +6112,59 @@ rovo_endpoint_cleanup() {
   local tab_id=
   [ "$BACKEND" = zellij ] && tab_id=$ZELLIJ_TAB_ID
   fm_backend_kill "$BACKEND" "$T" "$tab_id" "fm-$ID" 2>/dev/null && SPAWN_ENDPOINT_CLOSED=1 || true
+}
+
+# omb mirrors the rovo launch-then-send shape: no positional prompt, so it
+# launches bare and takes its brief pointer typed into its `›` composer after a
+# readiness gate (the `oh my blood` header drawn and the composer reading empty
+# through the identity-scoped classifier, bin/fm-composer-lib.sh), then a
+# delivery-confirmation gate: the pointer visible in the transcript, or the
+# busy verdict live - the fixed status row gains a spinner and elapsed time
+# (`⣀ 3s`) once the turn runs (bin/fm-busy-lib.sh, fm_busy_omb_tail_busy).
+omb_capture() {
+  fm_backend_capture "$BACKEND" "$T" 120 "$W" 2>/dev/null || true
+}
+
+omb_composer_is_empty() {
+  [ "$(fm_backend_composer_state "$BACKEND" "$T" "$W" 2>/dev/null)" = empty ]
+}
+
+omb_wait_for_ready() {
+  local pane i=0 max=${FM_OMB_READY_POLLS:-60} interval=${FM_OMB_POLL_INTERVAL:-0.5}
+  while [ "$i" -lt "$max" ]; do
+    pane=$(omb_capture)
+    if printf '%s\n' "$pane" | grep -Fq 'oh my blood' && omb_composer_is_empty; then
+      return 0
+    fi
+    i=$((i + 1))
+    [ "$i" -ge "$max" ] || sleep "$interval"
+  done
+  return 1
+}
+
+omb_delivery_is_confirmed() { # <plain-pane-capture>
+  local pane=$1
+  if printf '%s\n' "$pane" | grep -Fq 'Read the brief at'; then
+    return 0
+  fi
+  printf '%s\n' "$pane" | fm_busy_omb_tail_busy
+}
+
+omb_wait_for_delivery() {
+  local pane i=0 max=${FM_OMB_DELIVERY_POLLS:-40} interval=${FM_OMB_POLL_INTERVAL:-0.5}
+  while [ "$i" -lt "$max" ]; do
+    pane=$(omb_capture)
+    omb_delivery_is_confirmed "$pane" && return 0
+    i=$((i + 1))
+    [ "$i" -ge "$max" ] || sleep "$interval"
+  done
+  return 1
+}
+
+omb_spawn_fail() { # <detail>
+  printf '%s\n' "$(status_stamp_line "failed: $1")" >>"$STATE/$ID.status"
+  echo "error: $1; inspect window $T" >&2
+  rovo_endpoint_cleanup
 }
 
 # OpenCode 2 takes its brief on the launch command (--prompt), but some 2.x
@@ -8043,7 +8137,7 @@ case "$LAUNCH" in
   ;;
 esac
 case "$HARNESS" in
-claude | codex | opencode | pi | pi-signed | grok | kimi | gemini | muse | rovo | agy | devin | commandcode | cortex | kiro | hermes | abacusai)
+claude | codex | opencode | pi | pi-signed | grok | kimi | gemini | muse | rovo | omb | agy | devin | commandcode | cortex | kiro | hermes | abacusai)
   LAUNCH="env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u GEMINI_CLI $LAUNCH"
   ;;
 esac
@@ -8532,6 +8626,30 @@ if [ "$HARNESS" = kimi ]; then
   fi
   if ! kimi_wait_for_delivery; then
     kimi_spawn_fail "kimi brief pointer delivery was not confirmed"
+    exit 1
+  fi
+fi
+if [ "$HARNESS" = omb ]; then
+  if ! omb_wait_for_ready; then
+    omb_spawn_fail "omb did not show its ready header and composer before brief delivery in window $T"
+    exit 1
+  fi
+  OMB_POINTER="Read the brief at $BRIEF_REAL and follow it exactly."
+  OMB_SUBMIT_RETRIES=${FM_OMB_SUBMIT_RETRIES:-3}
+  OMB_SUBMIT_SLEEP=${FM_OMB_SUBMIT_SLEEP:-${FM_OMB_POLL_INTERVAL:-0.5}}
+  OMB_SUBMIT_SETTLE=${FM_OMB_SUBMIT_SETTLE:-0}
+  if ! OMB_SUBMIT_VERDICT=$(fm_backend_send_text_submit \
+    "$BACKEND" "$T" "$OMB_POINTER" "$OMB_SUBMIT_RETRIES" \
+    "$OMB_SUBMIT_SLEEP" "$OMB_SUBMIT_SETTLE" "$W"); then
+    omb_spawn_fail "omb brief pointer could not be submitted into window $T"
+    exit 1
+  fi
+  if [ "$OMB_SUBMIT_VERDICT" = send-failed ]; then
+    omb_spawn_fail "omb brief pointer could not be submitted into window $T"
+    exit 1
+  fi
+  if ! omb_wait_for_delivery; then
+    omb_spawn_fail "omb brief pointer delivery was not confirmed in window $T"
     exit 1
   fi
 fi
