@@ -6,6 +6,21 @@ The [adapter reference](../../.agents/skills/harness-adapters/references/harness
 Primary, secondmate, every other backend, `--plain`, `-e`, `--web`, `--chat`, `--gateway`, and `--mcp-server` were not exercised and remain unsupported.
 The installed binary carries the operator's local `forai` HTTP bearer patch; every fact below was re-checked against that patched binary and against upstream main's `docs/BACKENDS.md` at the fork-synced revision 954262b, and the adapter deliberately uses only the stock upstream `openai` backend surface that both share.
 
+## The `wm` shim (2026-12-25, wintermolt 0.7.0)
+
+`wm` is the operator's provider/model shim over the SAME binary, accepted as a harness name of its own that collapses to this one family (`bin/fm-control-lib.sh`'s `fm_control_harness_family`).
+It is a bash script (`/nix/store/...-wm/bin/wm`) that takes `<provider>/<model>` POSITIONALLY, exports `WINTERMOLT_BACKEND=forai` plus that provider's URL and key, maps an optional `--reasoning-effort` through the model catalog's `thinkingLevelMap`, and then runs the real `wintermolt` executable as its CHILD - never `exec` - so the pane's foreground process group and every ancestry walk still reach `wintermolt` at hop one.
+That is why no separate detection, composer or busy arm exists for it: every read is the wintermolt one.
+No `wm` comm arm is registered in `bin/fm-harness.sh` on purpose, because a bare two-letter `wm` is ordinary word (a window manager, say) and the child already carries the identity.
+
+What was verified here on 2026-12-25, against the installed shim and `~/.pi/agent/models.json`:
+
+- **Effort is a real axis, with a refusal hazard.** `wm melious/deepseek-v4.1-flash-1017 --reasoning-effort high --help` is accepted, while `wm melious/glm-5.3 --reasoning-effort high` prints `has no thinking level 'high'` and **exits 2** - a launch that passed the flag blind would die before the TUI drew its first footer. `bin/fm-spawn.sh` therefore reads the same catalog the shim reads (`$PI_MODELS_JSON`, else `$HOME/.pi/agent/models.json`, `fm_wm_models_json`) and passes `--reasoning-effort` only when that model's `thinkingLevelMap` holds the level (`fm_wm_model_has_effort`); an unlisted level falls back to the record-and-omit contract with the reason on stderr. The provider split was checked against the shim's own rule - `<provider>/<model>` only when the leading segment names a catalog provider (so `openrouter/z-ai/glm-5.2` keeps `z-ai/glm-5.2` as the model), a bare id resolving as `melious/<model>` - and the gate's verdicts agree with the shim's on every pair tested.
+- **A model-less launch is refused up front.** A bare `wm` prints usage and exits 2, so `bin/fm-spawn.sh` refuses a `wm` launch with no `--model` rather than standing up a pane that dies on its first instruction.
+- **No-fallback is pinned.** The shim does not set `WINTERMOLT_NO_FALLBACK=1` itself, so the launch template pins it exactly as wintermolt's own does.
+
+`tests/fm-wm-shim.test.sh` is the reusable guard; it is portable and needs no live session.
+
 ## Reusable guards
 
 The token-spending guard drives the real TUI on a private tmux socket in a throwaway workspace; the backend and provider are the operator's own wintermolt environment, and `FM_WINTERMOLT_LIVE_ENV` may name a script that exports them.

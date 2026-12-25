@@ -102,7 +102,8 @@ A new tool remains undispatchable until the `verify` plan, its harness entry, ev
     "abacusai": "references/harness/abacusai.md",
     "kiro": "references/harness/kiro.md",
     "hermes": "references/harness/hermes.md",
-    "wintermolt": "references/harness/wintermolt.md"
+    "wintermolt": "references/harness/wintermolt.md",
+    "wm": "references/harness/wintermolt.md"
   }
 }
 ```

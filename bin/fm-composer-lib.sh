@@ -268,7 +268,12 @@ fm_composer_kiro_scope() {
 # identity-proven wintermolt reclassification; an unset or other value leaves
 # every read exactly as it was before wintermolt existed.
 fm_composer_wintermolt_scope() {
-  [ "${FM_COMPOSER_HARNESS:-}" = wintermolt ]
+  case "${FM_COMPOSER_HARNESS:-}" in
+    # `wm` is the provider/model shim over the same binary, so a pane recorded
+    # under it takes exactly the same composer rule.
+    wintermolt|wm) return 0 ;;
+  esac
+  return 1
 }
 
 # fm_composer_strip_ghost: the ONE fleet-wide ANSI-aware extractor of "real typed
@@ -622,7 +627,7 @@ fm_busy_lines_match() {  # [harness]
       omp) regex=$FM_DELIVERY_OMP_BUSY_REGEX_DEFAULT ;;
       grok) regex=$FM_DELIVERY_GROK_BUSY_REGEX_DEFAULT ;;
       agy) regex=$FM_DELIVERY_AGY_BUSY_REGEX_DEFAULT ;;
-      wintermolt)
+      wintermolt|wm)
         lines=$(printf '%s' "$lines" | grep -v '^[[:space:]]*$' | tail -1)
         regex=$FM_DELIVERY_WINTERMOLT_BUSY_REGEX_DEFAULT
         ;;

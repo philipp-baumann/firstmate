@@ -1375,7 +1375,7 @@ fm_busy_classify() {  # <backend> <target> <harness> <id> <state-dir> [tail40] [
       fi
       return 0
       ;;
-    wintermolt)
+    wintermolt|wm)
       if [ -z "$tail40" ]; then
         if command -v fm_backend_capture >/dev/null 2>&1; then
           tail40=$(fm_backend_capture "$backend" "$target" 40 2>/dev/null) || {

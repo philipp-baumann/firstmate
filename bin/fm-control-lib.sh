@@ -66,7 +66,10 @@ fm_control_verb_allowed() {  # <verb>
 # section 4's verified-adapter list; an unverified adapter is refused rather
 # than guessed at, exactly as a spawn on it would be.
 fm_control_harnesses() {
-  printf '%s\n' claude codex opencode pi pi-signed grok kimi cursor gemini muse rovo omp omb agy devin commandcode polytoken cortex kiro hermes abacusai wintermolt
+  # `wm` is the provider/model shim over the same Wintermolt binary and is one
+  # adapter with it: both names are accepted as a harness and collapse to the
+  # wintermolt family (fm_control_harness_family) for every control mechanic.
+  printf '%s\n' claude codex opencode pi pi-signed grok kimi cursor gemini muse rovo omp omb agy devin commandcode polytoken cortex kiro hermes abacusai wintermolt wm
 }
 
 fm_control_harness_supported() {  # <harness>
@@ -100,7 +103,12 @@ fm_control_harness_family() {  # <recorded-harness>
     hermes) printf 'hermes' ;;
     abacusai) printf 'abacusai' ;;
     kiro) printf 'kiro' ;;
-    wintermolt) printf 'wintermolt' ;;
+    # wintermolt and its `wm` provider/model shim are one adapter: `wm` is a
+    # bash wrapper that runs the real `wintermolt` binary as its child, so
+    # every behaviour a recorded wintermolt task gets - the footer busy read,
+    # the composer scope, the guarded interrupt, /quit - is the same code, and
+    # a task recorded as `wm` collapses onto that one family here.
+    wintermolt|wm) printf 'wintermolt' ;;
     claude*) printf 'claude' ;;
     codex*) printf 'codex' ;;
     opencode*) printf 'opencode' ;;
@@ -126,7 +134,7 @@ fm_control_harness_supports_kind() {  # <harness> <kind>
   case "$harness" in
     hermes) case "$kind" in ship|scout) ;; *) return 1 ;; esac ;;
     omb) case "$kind" in ship|scout) ;; *) return 1 ;; esac ;;
-    muse|gemini|rovo|devin|commandcode|polytoken|cortex|kiro|abacusai|wintermolt) [ "$kind" != secondmate ] || return 1 ;;
+    muse|gemini|rovo|devin|commandcode|polytoken|cortex|kiro|abacusai|wintermolt|wm) [ "$kind" != secondmate ] || return 1 ;;
   esac
   return 0
 }

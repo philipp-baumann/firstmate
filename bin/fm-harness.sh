@@ -347,6 +347,11 @@ harness_process_verdict() {  # <pid>
     # primary or secondmate, so this arm only lets a wintermolt worker identify
     # its own harness.
     wintermolt) echo "comm wintermolt"; return ;;
+    # No `wm` arm on purpose. The `wm` shim is a bash script that runs the real
+    # `wintermolt` binary as a CHILD (never exec), so both the pane's foreground
+    # process group and the ancestry walk reach `wintermolt` at hop one already;
+    # a `wm` comm arm would add nothing and would let an unrelated two-letter
+    # command named `wm` (a window manager, say) claim this harness.
     node*|python*)
       # Bare interpreter: match the harness name in its script path.
       args=$(ps -o args= -p "$pid" 2>/dev/null)

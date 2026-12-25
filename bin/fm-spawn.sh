@@ -647,6 +647,7 @@
 #     __KIROBIN__   resolved, kiro-verified executable for a kiro launch
 #     __KIROHOME__  firstmate-owned per-task KIRO_HOME dir (hook agent config + trust setting)
 #     __WINTERMOLTBIN__ resolved, wintermolt-verified executable for a wintermolt launch
+#     __WMBIN__     resolved `wm` shim executable for a wm launch (it runs wintermolt as its child)
 #                  (__MODELFLAG__ carries its WINTERMOLT_MODEL assignment)
 # Verified per-harness turn-end hooks are installed automatically where enabled; some live outside the worktree.
 # A --secondmate launch arms the same semantic busy contract (bin/fm-busy-lib.sh) in THIS
@@ -2752,7 +2753,7 @@ if [ "$RELAUNCH" -eq 1 ]; then
   }
 elif [ "$KIND" = secondmate ]; then
   case "${POS[1]:-}" in
-  '' | claude | codex | opencode | pi | pi-signed | grok | kimi | cursor | gemini | muse | rovo | omp | agy | devin | commandcode | polytoken | cortex | kiro | hermes | abacusai | wintermolt)
+  '' | claude | codex | opencode | pi | pi-signed | grok | kimi | cursor | gemini | muse | rovo | omp | agy | devin | commandcode | polytoken | cortex | kiro | hermes | abacusai | wintermolt | wm)
     ARG3=${POS[1]:-}
     ;;
   *' '*)
@@ -3336,6 +3337,20 @@ launch_template() {
   # cleared set matches the shared outer wrap plus the ones hermes's template
   # clears.
   wintermolt) printf '%s' 'env -u CLAUDECODE -u PI_CODING_AGENT -u GROK_AGENT -u FM_PI_HARNESS -u FM_OMP_HARNESS -u ATLASSIAN_AGENT_TYPE -u ROVODEV_CLI -u GEMINI_CLI -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u AGENT __MODELFLAG__WINTERMOLT_NO_FALLBACK=1 __WINTERMOLTBIN__' ;;
+  # wm is the operator's provider/model shim over the same Wintermolt binary:
+  # a bash script that takes `<provider>/<model>` POSITIONALLY, sets
+  # WINTERMOLT_BACKEND=forai plus that provider's URL/key, maps an optional
+  # --reasoning-effort through the catalog's thinkingLevelMap, and then runs
+  # the real `wintermolt` executable as its CHILD (never exec). Because the
+  # child owns the pane, every identity, composer, busy-tail and control read
+  # is the wintermolt one unchanged; only the launch differs. The model is
+  # therefore positional here rather than the WINTERMOLT_MODEL env assignment
+  # wintermolt's own template uses, and no WINTERMOLT_MODEL is set (the shim
+  # exports the forai model variable itself). WINTERMOLT_NO_FALLBACK=1 is
+  # pinned for the same reason as wintermolt's launch: the shim does not set
+  # it, and a failed request must fail the turn visibly rather than be
+  # answered by an unselected fallback.
+  wm) printf '%s' 'env -u CLAUDECODE -u PI_CODING_AGENT -u GROK_AGENT -u FM_PI_HARNESS -u FM_OMP_HARNESS -u ATLASSIAN_AGENT_TYPE -u ROVODEV_CLI -u GEMINI_CLI -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u AGENT WINTERMOLT_NO_FALLBACK=1 __WMBIN__ __MODELFLAG____EFFORTFLAG__' ;;
   *) return 1 ;;
   esac
 }
@@ -3433,7 +3448,7 @@ fi
 # kiro has none either: this task verified only crewmate-side launch, busy state,
 # interrupt, exit, and resume on the V2 engine, and docs/supervision-protocols/
 # carries no kiro wake protocol (kiro-cli 2.21.4).
-if [ "$KIND" = secondmate ] && { [ "$HARNESS" = muse ] || [ "$HARNESS" = gemini ] || [ "$HARNESS" = devin ] || [ "$HARNESS" = commandcode ] || [ "$HARNESS" = polytoken ] || [ "$HARNESS" = cortex ] || [ "$HARNESS" = kiro ] || [ "$HARNESS" = hermes ] || [ "$HARNESS" = abacusai ] || [ "$HARNESS" = wintermolt ]; }; then
+if [ "$KIND" = secondmate ] && { [ "$HARNESS" = muse ] || [ "$HARNESS" = gemini ] || [ "$HARNESS" = devin ] || [ "$HARNESS" = commandcode ] || [ "$HARNESS" = polytoken ] || [ "$HARNESS" = cortex ] || [ "$HARNESS" = kiro ] || [ "$HARNESS" = hermes ] || [ "$HARNESS" = abacusai ] || [ "$HARNESS" = wintermolt ] || [ "$HARNESS" = wm ]; }; then
   echo "error: $HARNESS is a verified crewmate/scout adapter only and cannot run a secondmate; it has no primary supervision protocol. Select a harness verified for secondmates." >&2
   exit 1
 fi
@@ -3492,8 +3507,8 @@ fi
 # a pane capture, and its composer, chunked write and submit read-back have rex
 # equivalents in bin/backends/rex.sh (docs/verification/wintermolt.md owns the
 # evidence). No other backend proves those surfaces, so they stay refused.
-if [ "$HARNESS" = wintermolt ] && [ "$BACKEND" != tmux ] && [ "$BACKEND" != rex ]; then
-  echo "error: wintermolt is verified on the tmux and rex backends only; backend=$BACKEND is unsupported" >&2
+if { [ "$HARNESS" = wintermolt ] || [ "$HARNESS" = wm ]; } && [ "$BACKEND" != tmux ] && [ "$BACKEND" != rex ]; then
+  echo "error: $HARNESS is verified on the tmux and rex backends only; backend=$BACKEND is unsupported" >&2
   exit 1
 fi
 if [ "$HARNESS" = wintermolt ]; then
@@ -3509,6 +3524,20 @@ if [ "$HARNESS" = wintermolt ]; then
   # interactive effort flag: wintermolt exposes no reasoning or effort setting
   # at all, only a model id, so a requested effort is recorded but not passed.
   [ -z "$EFFORT" ] || echo "notice: wintermolt has no reasoning or effort setting; effort=$EFFORT is recorded but not passed" >&2
+fi
+if [ "$HARNESS" = wm ]; then
+  # The wm shim carries the model POSITIONALLY and requires one (a bare `wm`
+  # prints usage and exits 2), so a wm launch with no model is refused here
+  # instead of standing up a pane that dies on its first instruction. The id is
+  # a `<provider>/<model>` pair from the operator's own catalog, or a bare model
+  # id that the shim reads as melious/<model>; firstmate does not parse or
+  # rewrite it. Effort is the one axis wm really supports, through the shim's
+  # --reasoning-effort (see effort_flag_for_harness), so no record-and-omit
+  # notice applies here.
+  [ -n "$MODEL" ] || {
+    echo "error: a wm launch requires --model <provider>/<model> from the operator's catalog (the wm shim takes the model positionally and refuses to run without one); run 'wm --list' for the available ids" >&2
+    exit 1
+  }
 fi
 if [ "$HARNESS" = hermes ] && [ "$BACKEND" != tmux ]; then
   echo "error: hermes is verified on the tmux backend only; backend=$BACKEND is unsupported" >&2
@@ -3662,6 +3691,12 @@ kiro)
 wintermolt)
   WINTERMOLT_BIN=$(resolve_pi_executable wintermolt) || {
     echo "error: wintermolt executable not found on PATH; install Wintermolt or select a different verified harness" >&2
+    exit 1
+  }
+  ;;
+wm)
+  WM_BIN=$(resolve_pi_executable wm) || {
+    echo "error: wm executable not found on PATH; install the Wintermolt provider/model shim or select a different verified harness" >&2
     exit 1
   }
   ;;
@@ -4057,7 +4092,55 @@ model_flag_for_harness() {
   wintermolt)
     printf -- 'WINTERMOLT_MODEL=%s ' "$(shell_quote "$model")"
     ;;
+  # wm takes `<provider>/<model>` as its FIRST POSITIONAL argument, and the shim
+  # refuses to run without one (a bare `wm` prints usage and exits 2), so a wm
+  # launch with no model is refused up front rather than left to die in the pane.
+  # A bare model id is valid too: the shim reads it as melious/<model>.
+  wm)
+    printf -- '%s ' "$(shell_quote "$model")"
+    ;;
   esac
+}
+
+# fm_wm_models_json: the model catalog the wm shim itself reads. The shim
+# resolves `${PI_MODELS_JSON:-$HOME/.pi/agent/models.json}`, so firstmate reads
+# the same file rather than assuming a path the operator may have repointed.
+fm_wm_models_json() {
+  printf '%s\n' "${PI_MODELS_JSON:-${HOME:-}/.pi/agent/models.json}"
+}
+
+# fm_wm_model_has_effort <model> <effort>: 0 when the wm catalog lists <effort>
+# in <model>'s thinkingLevelMap, for the model this launch would select. <model>
+# is the raw axis value: either `<provider>/<model>` (the shim splits on the
+# FIRST slash only when the leading segment names a provider in the catalog, so
+# a provider/org/model id keeps its remainder intact) or a bare id, which the
+# shim reads as melious/<model>. An unreadable catalog or an absent model reads
+# as "no" - omitting the flag is always safe, while passing one the shim
+# refuses would exit 2 and kill the launch.
+fm_wm_model_has_effort() {  # <model> <effort>
+  local model=$1 effort=$2 file provider rest
+  command -v jq >/dev/null 2>&1 || return 1
+  file=$(fm_wm_models_json)
+  [ -f "$file" ] || return 1
+  case "$model" in
+    */*)
+      provider=${model%%/*}
+      rest=${model#*/}
+      if ! jq -e --arg p "$provider" '.providers | has($p)' "$file" >/dev/null 2>&1; then
+        provider=melious
+        rest=$model
+      fi
+      ;;
+    *)
+      provider=melious
+      rest=$model
+      ;;
+  esac
+  jq -e --arg p "$provider" --arg m "$rest" --arg e "$effort" '
+    (.providers[$p].models // [])[]
+    | select(.id == $m)
+    | (.thinkingLevelMap // {})[$e] // empty
+  ' "$file" >/dev/null 2>&1
 }
 
 effort_flag_for_harness() {
@@ -4202,6 +4285,34 @@ effort_flag_for_harness() {
     # stays in task metadata but never reaches the launch command. Cursor encodes
     # effort in model ids such as cursor-grok-4.5-high, so it also receives no
     # separate effort flag.
+    #
+    # wm is the one adapter here whose effort flag IS real, because the shim
+    # owns it: `wm --reasoning-effort LEVEL` resolves LEVEL through the model's
+    # thinkingLevelMap in ~/.pi/agent/models.json and exports the provider's own
+    # spelling (xhigh -> max on melious) as WINTERMOLT_REASONING_EFFORT, which
+    # the patched binary sends as reasoning_effort. A level absent from that
+    # map is a usage error in the shim (exit 2), so only firstmate's shared
+    # vocabulary is passed through and the shim's own refusal surfaces in the
+    # pane rather than being silently swallowed here.
+    wm)
+      # The shim REFUSES a level the model's catalog entry does not list (exit
+      # 2, verified: `wm melious/glm-5.3 --reasoning-effort high` prints "has no
+      # thinking level 'high'" and exits 2), which would kill the launch before
+      # the TUI ever starts. So a wm effort is passed only when the same
+      # catalog the shim reads (`$PI_MODELS_JSON`, else
+      # `$HOME/.pi/agent/models.json`) holds that level for this model; an
+      # unlisted level falls back to the record-and-omit contract every other
+      # adapter uses, with the reason on stderr rather than a dead pane.
+      case "$effort" in
+      low | medium | high | xhigh | max)
+        if fm_wm_model_has_effort "$model" "$effort"; then
+          printf -- '--reasoning-effort %s ' "$(shell_quote "$effort")"
+        else
+          echo "notice: wm's catalog ($(fm_wm_models_json)) lists no '$effort' thinking level for '$model'; effort=$effort is recorded but not passed (the shim would refuse it and exit 2)" >&2
+        fi
+        ;;
+      esac
+      ;;
   esac
 }
 
@@ -8264,6 +8375,9 @@ kiro)
 wintermolt)
   LAUNCH=${LAUNCH//__WINTERMOLTBIN__/"$(shell_quote "$WINTERMOLT_BIN")"}
   ;;
+wm)
+  LAUNCH=${LAUNCH//__WMBIN__/"$(shell_quote "$WM_BIN")"}
+  ;;
 esac
 LAUNCH=${LAUNCH//__WORKTREE__/$sq_worktree}
 # A record-backed launch brief is published into the state dir of the pane
@@ -8841,9 +8955,9 @@ if [ "$HARNESS" = rovo ]; then
     exit 1
   fi
 fi
-if [ "$HARNESS" = wintermolt ]; then
+if [ "$HARNESS" = wintermolt ] || [ "$HARNESS" = wm ]; then
   if ! wintermolt_wait_for_ready; then
-    wintermolt_spawn_fail "wintermolt did not show its TUI ready footer before brief delivery in window $T (an unusable WINTERMOLT_BACKEND or missing backend key exits at startup with its reason on the pane)"
+    wintermolt_spawn_fail "$HARNESS did not show its TUI ready footer before brief delivery in window $T (an unusable WINTERMOLT_BACKEND or missing backend key exits at startup with its reason on the pane)"
     exit 1
   fi
   WINTERMOLT_POINTER="Read the brief at $BRIEF_REAL and follow it exactly."
@@ -8851,14 +8965,14 @@ if [ "$HARNESS" = wintermolt ]; then
     "$BACKEND" "$T" "$WINTERMOLT_POINTER" "${FM_WINTERMOLT_SUBMIT_RETRIES:-3}" \
     "${FM_WINTERMOLT_SUBMIT_SLEEP:-${FM_WINTERMOLT_POLL_INTERVAL:-0.5}}" 0 "$W")
   if [ "$WINTERMOLT_SUBMIT_VERDICT" = send-failed ]; then
-    wintermolt_spawn_fail "wintermolt brief pointer could not be submitted into window $T"
+    wintermolt_spawn_fail "$HARNESS brief pointer could not be submitted into window $T"
     exit 1
   fi
   # The delivery gate owns the swallow retry: it retypes the pointer while
   # nothing is echoed and the composer provably holds nothing, and reports
   # success only on the busy verdict.
   if ! wintermolt_wait_for_delivery "$WINTERMOLT_POINTER"; then
-    wintermolt_spawn_fail "wintermolt brief pointer delivery was not confirmed in window $T"
+    wintermolt_spawn_fail "$HARNESS brief pointer delivery was not confirmed in window $T"
     exit 1
   fi
 fi
