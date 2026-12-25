@@ -182,6 +182,8 @@ tests/fm-muse-harness.test.sh	52587
 tests/fm-muse-signals-live-e2e.test.sh	122
 tests/fm-nm-test-contract.test.sh	265
 tests/fm-no-mistakes-required.test.sh	360
+tests/fm-omb-harness.test.sh	1000
+tests/fm-omb-signals-live-e2e.test.sh	345
 tests/fm-omp-harness.test.sh	82272
 tests/fm-omp-primary-live-e2e.test.sh	158
 tests/fm-on.test.sh	17988
@@ -359,8 +361,8 @@ tests/fm-watch-wedge-cap-live.test.sh	190
 tests/fm-watch-wedge-cap-unconfigured-parity.test.sh	40914
 tests/fm-watch-wedge-cap.test.sh	403376
 tests/fm-watcher-lock.test.sh	134276
+tests/fm-wintermolt-harness.test.sh	83584
+tests/fm-wintermolt-signals-live-e2e.test.sh	506
 tests/fm-worker-account-live-e2e.test.sh	2542
 tests/fm-worker-account.test.sh	95400
 tests/fm-x-mode.test.sh	43679
-tests/fm-omb-harness.test.sh	1000
-tests/fm-omb-signals-live-e2e.test.sh	345

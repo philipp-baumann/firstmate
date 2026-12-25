@@ -101,7 +101,8 @@ A new tool remains undispatchable until the `verify` plan, its harness entry, ev
     "cortex": "references/harness/cortex.md",
     "abacusai": "references/harness/abacusai.md",
     "kiro": "references/harness/kiro.md",
-    "hermes": "references/harness/hermes.md"
+    "hermes": "references/harness/hermes.md",
+    "wintermolt": "references/harness/wintermolt.md"
   }
 }
 ```

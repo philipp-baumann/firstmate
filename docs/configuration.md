@@ -1863,6 +1863,10 @@ omb (Oh My Blood) is verified for crewmate and scout TUI launches on tmux only; 
 It has no launch flags, so its model and effort come from `~/.omb/settings.json`: a non-default `--model` is refused and `--effort` is recorded but not passed.
 The [omb adapter reference](../.agents/skills/harness-adapters/references/harness/omb.md) owns operating limits and [omb verification](verification/omb.md) owns live evidence.
 
+Wintermolt is verified for crewmate and scout TUI launches on tmux and rex; primary and secondmate use and other backends are refused.
+Its backend and provider are selected by wintermolt's own documented environment (`WINTERMOLT_BACKEND` plus the chosen backend's URL/key variables) inherited from the worker environment, and `--model` carries the backend's own model id through `WINTERMOLT_MODEL` exactly as given - a gateway-namespaced id such as `anthropic/claude-sonnet-4` is the backend's id, not a firstmate provider prefix, so no model id is refused for containing a slash - effort is recorded and omitted because wintermolt has no such setting, and the launch pins `WINTERMOLT_NO_FALLBACK=1` so a failed request fails visibly instead of being answered by a fallback model nobody selected.
+[The Wintermolt adapter reference](../.agents/skills/harness-adapters/references/harness/wintermolt.md) owns the operating contract, including why the interrupt verb requires a proven running turn, and [Wintermolt verification](verification/wintermolt.md) owns the live evidence.
+
 Polytoken is verified for crewmate and scout launches only; [its adapter reference](../.agents/skills/harness-adapters/references/harness/polytoken.md) owns the operating contract and [verification record](verification/polytoken.md) owns the live evidence.
 It has no primary or secondmate supervision protocol.
 The launch generates a private per-task config directory that mirrors the operator's provider/model configuration and enforces unattended permissions without modifying global configuration.
@@ -2535,7 +2539,7 @@ Typed resolution additively recognizes `gemini` because AGENTS.md section 4 veri
 | Harness | Provider declaration on the opted-in resolver path |
 | --- | --- |
 | `claude`, `codex`, `grok`, `kimi`, `cursor`, `agy`, `muse` | The resolver has an authoritative single-provider mapping. |
-| Every other verified harness | Must declare `provider` explicitly; this includes multi-provider `pi`, `pi-signed`, `omp`, and `opencode`, and unmapped `gemini`, `rovo`, `devin`, `commandcode`, `cortex`, `kiro`, and `abacusai`; omission is an actionable configuration error before any request. |
+| Every other verified harness | Must declare `provider` explicitly; this includes multi-provider `pi`, `pi-signed`, `omp`, and `opencode`, and unmapped `gemini`, `rovo`, `devin`, `commandcode`, `cortex`, `kiro`, `abacusai`, and `wintermolt`; omission is an actionable configuration error before any request. |
 
 This single-provider table is separate from the frozen legacy mapping used by `fm-quota-choose.sh`, so additions cannot alter no-key routing.
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2031 # `route` is read in the parent shell; the resume subshell only asserts it.
 # tests/fm-daemon.test.sh - supervise-daemon classifiers, the captain-relevant
 # status-phrase matrix (a product contract), escalation batching/dedupe,
 # decision-owned queued-row suppression, afk presence-gating, and the
