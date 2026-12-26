@@ -147,10 +147,24 @@ SH
 }
 
 test_wintermolt_claims_no_inherited_launcher_marker() {
-  local fakebin out
+  local fakebin out neutral
   # AGENT=1 is inherited launcher state (verified live on other panes), so it
-  # must never promote to a wintermolt identity.
-  out=$(AGENT=1 "$HARNESS")
+  # must never promote to a wintermolt identity. The ancestry is stubbed to a
+  # neutral one: this suite is itself run from inside wintermolt panes now that
+  # wintermolt is a firstmate harness, and the ambient walk would reach a real
+  # wintermolt ancestor and answer `wintermolt` for a reason this case is not
+  # about.
+  neutral=$(fm_fakebin "$TMP_ROOT/anc-neutral")
+  cat > "$neutral/ps" <<'SH'
+#!/usr/bin/env bash
+case "$*" in
+  *"comm="*) printf '%s\n' bash; exit 0 ;;
+  *"args="*) printf '%s\n' bash; exit 0 ;;
+esac
+exit 1
+SH
+  chmod +x "$neutral/ps"
+  out=$(AGENT=1 PATH="$neutral:$PATH" "$HARNESS")
   [ "$out" != wintermolt ] \
     || fail "an inherited AGENT=1 must never claim the wintermolt identity, got '$out'"
   # Drive the hazard the other way: a structural wintermolt ancestor must

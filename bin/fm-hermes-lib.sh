@@ -22,7 +22,11 @@ fm_hermes_profile_home() {
   fi
   local args=()
   [ -z "$profile" ] || args=(-p "$profile")
-  config=$("$binary" "${args[@]}" config path) || return 1
+  # An empty array expanded as "${args[@]}" is an UNBOUND VARIABLE on bash 3.2
+  # (macOS's /bin/bash) under `set -u`, so the default-profile call died before
+  # it reached the binary. The +-guarded form is this repo's idiom for a
+  # possibly-empty array.
+  config=$("$binary" ${args[@]+"${args[@]}"} config path) || return 1
   case "$config" in
     /*/config.yaml) printf '%s' "${config%/config.yaml}" ;;
     *) echo 'error: hermes config path did not return an absolute config.yaml path' >&2; return 1 ;;
